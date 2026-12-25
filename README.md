@@ -1,36 +1,69 @@
-# Carrefour Queueing Simulation (Simple Version)
+# NADRA Queueing System Simulation
 
-**Desktop version:** the app opens in its own Windows window (no browser,
-no localhost, no internet needed). It uses **Blazor Hybrid**: a Windows
-Forms window (`MainForm.cs`) shows our normal Razor pages inside it, so the
-pages look exactly like the web version.
+A Windows desktop application for exploring how long visitors wait at a NADRA (National Database and Registration Authority) office and how four service counters share the workload. Built with C#, .NET 10, Windows Forms and Blazor Hybrid.
 
-The app has **two modules**, chosen with the tabs at the top of the page:
+## Run on Windows
 
-1. **Queuing Analytical Calculator** (`Pages/Index.razor`) - works out the
-   formulas, described below.
-2. **Simulator** (`Pages/Simulator.razor`) - a discrete event simulation with
-   a CP lookup table, FIFO or priority, one or many servers, and Gantt charts.
-   See "The Simulator module" further down.
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and ensure the Microsoft Edge WebView2 Runtime is available. From the repository folder, run
 
-The calculator is written in C# and that works out the results of **M/M/1**,
-**M/G/1** and **G/G/1** single-server queues, and **M/M/c**, **M/G/c** and
-**G/G/c** multi-server queues.
+```powershell
+dotnet run --project QueueingSimulation.csproj
+```
 
-The first dropdown on the page picks **Single Server** or **Multi Server**.
-Multi Server uses the same inputs as Single Server, plus one extra box:
-the **Number of Servers (c)**, which only accepts whole numbers (1 or more).
+Alternatively, open the project in Visual Studio with the **.NET desktop development** workload installed and press **F5**.
 
-This version is organised so that **every job has its own file**, and the
-code uses only basic C# (variables, `if / else`, simple methods).
-Almost every line has a comment explaining it.
+## Explore the NADRA office
 
----
+### Counter board
 
-## Folder map
+The opening screen replays 100 visits from [the four-counter dataset](Data/nadra_4_counters.csv). Move the time slider to see who is being served, how many visitors are seated and waiting, and how many have finished. Hover over a bar on the Gantt chart to see a visitor's ID and service times.
+
+At **13:00**, four hours after the 09:00 start, the board shows these tokens.
+
+| Counter 1 | Counter 2 | Counter 3 | Counter 4 |
+| --- | --- | --- | --- |
+| F10 | F12 | F15 | F9 |
+
+The dataset tracks arrival, admission, token collection, the main waiting area and counter service. **Seated and waiting** counts only visitors who have entered the main waiting area and have yet to start service. It excludes time spent outside and at the token desk.
+
+### Simulator
+
+1. Select **Simulator** in the sidebar and click **Load NADRA office values**.
+2. Check the preset values below, choose FIFO or priority scheduling, then click **Simulate**.
+3. Compare waiting times and counter utilization. Try changing the number of counters from four to five while keeping the other settings fixed. Repeat each scenario several times because arrivals and service times are randomly generated.
+
+| Setting | NADRA preset |
+| --- | --- |
+| Inter-arrival time | Poisson, mean 5.2 minutes |
+| Service time | Uniform, 15–20 minutes |
+| Service counters | 4 |
+
+The preset is defined in [Simulator.razor.cs](Pages/Simulator.razor.cs). Editing the CSV changes the counter board replay. The simulator uses the preset or your inputs to generate a new queue.
+
+### Calculator
+
+Use **Calculator** to estimate queue length, waiting time and utilization. Choose **Single Server** for one counter or **Multi Server** for several counters. For the four-counter office, set **Number of Servers (c)** to 4.
+
+| Counters | Supported queueing models |
+| --- | --- |
+| One | M/M/1, M/G/1, G/G/1 |
+| Multiple | M/M/c, M/G/c, G/G/c |
+
+## Publish for Windows x64
+
+```powershell
+dotnet publish -c Release -r win-x64 --self-contained true -o publish
+```
+
+Keep the entire output folder together, including `Data` and `wwwroot`. Launch `publish\QueueingSimulation.exe` on a Windows machine with WebView2 installed.
+
+## Developer reference
+
+
+### Folder map
 
 ```
-QueueingSimulation/
+nadra-queueing-system-simulation/
 │
 ├── Calculators/              <- THE MATHS (one file per model)
 │   ├── MM1Calculator.cs         M/M/1 formulas
@@ -67,6 +100,7 @@ QueueingSimulation/
 │   └── Styles.cs                the long Tailwind style lists, named once
 │
 ├── Pages/                    <- THE PAGES
+│   ├── Board.razor              Four-counter replay and timeline
 │   ├── Index.razor              Calculator: what the page LOOKS like (design only)
 │   ├── Index.razor.cs           Calculator: what the page DOES (reads inputs, calls calculators)
 │   ├── Simulator.razor          Simulator: the input card + where each result part goes
@@ -80,7 +114,7 @@ QueueingSimulation/
 │   ├── TimeGraphChart.razor.cs         ... and its drawing maths
 │   └── PerformanceMeasures.razor       the averages and utilization
 │
-├── Shared/MainLayout.razor   <- frame around every page + the two module tabs
+├── Shared/MainLayout.razor   <- frame around every page + sidebar navigation
 ├── wwwroot/                  <- THE OUTER SHELL shown inside the window
 │   ├── index.html               loads the styles and holds <div id="app">
 │   ├── css/app.css              all the styles (built from the Styling folder)
@@ -97,7 +131,7 @@ QueueingSimulation/
 └── QueueingSimulation.csproj <- project settings
 ```
 
-## Where do I change X?
+### Where do I change X?
 
 | I want to change...                          | Open this file                    |
 |----------------------------------------------|-----------------------------------|
@@ -123,7 +157,7 @@ QueueingSimulation/
 | the Simulator input checks / error texts     | `Helpers/InputHelper.cs`          |
 | a Simulator result table / chart / measure   | the matching file in `SimulatorParts/` |
 
-## What happens when you click "Calculate"
+### What happens when you click "Calculate"
 
 1. `Index.razor` -> the button runs `Calculate()` in `Index.razor.cs`.
 2. `Calculate()` checks a model is selected (and, for Multi Server, that the
@@ -136,7 +170,7 @@ QueueingSimulation/
 5. The calculator does the maths and returns a `QueueResult`.
 6. The page shows the error (if `IsValid` is false) or the results table.
 
-## The formulas
+### The formulas
 
 ```
 lambda = 1 / (mean inter-arrival time)       mu  = 1 / (mean service time)
@@ -194,7 +228,7 @@ Notes:
   "rate" instead, where rate = 1 / theta.
 - The variance is never typed in and never shown in the results.
 
-## The Simulator module
+### The Simulator module
 
 Inputs: arrival lambda + distribution, service mu + distribution, number of
 servers, and FIFO or priority. The number of customers is not typed: the CP
@@ -249,33 +283,3 @@ c1, c2 ... and departures d1, d2 ... marked under the time axis.
 Priority is non-preemptive: a customer who has started service is never
 interrupted. When a server becomes free it takes the waiting customer with
 the smallest priority number (ties: who arrived first).
-
-## How to run (while working on it)
-
-Windows only. You need the .NET SDK (version 10) from
-https://dotnet.microsoft.com/download
-
-**Visual Studio:** open `QueueingSimulation.csproj` (with the ".NET desktop
-development" workload installed) and press **F5**. The app window opens.
-
-**Terminal:** inside the folder that contains `QueueingSimulation.csproj`,
-delete old `bin` and `obj` folders if they exist, then run `dotnet run`.
-
-## How to make the .exe
-
-Run this inside the folder that contains `QueueingSimulation.csproj`:
-
-```
-dotnet publish -c Release -r win-x64 --self-contained true -o publish
-```
-
-Everything ends up in the new `publish` folder. Double-click
-`publish\QueueingSimulation.exe` to start the app.
-
-- Keep the whole `publish` folder together (the .exe needs the `wwwroot`
-  folder and other files next to it). To give the app to someone, zip the
-  `publish` folder.
-- "self-contained" means .NET is packed inside, so the other PC does NOT
-  need .NET installed.
-- The window uses Microsoft Edge WebView2, which is already part of
-  Windows 10 and 11.
