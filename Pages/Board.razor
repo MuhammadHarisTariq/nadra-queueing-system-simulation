@@ -1,0 +1,63 @@
+@page "/"
+@using System.Globalization
+
+<div class="px-4 py-8 max-w-6xl mx-auto">
+    <h1 class="font-display text-4xl text-ink">Now serving at @Clock(Now)</h1>
+    <input type="range" min="0" max="@End" step="1" class="w-full my-4" aria-label="Time of day"
+           value="@Now" @oninput="e => Now = int.Parse(e.Value.ToString())" />
+
+    <div class="counters">
+        @for (int n = 1; n <= 4; n++)
+        {
+            Visit v = Visits.FirstOrDefault(x => x.Counter == n && x.Start <= Now && Now < x.End);
+            <div class="counter @(v == null ? "free" : "")">
+                <div>Counter @n</div>
+                <div class="token">@(v?.Id ?? "--")</div>
+                <div class="text-muted">@(v == null ? "Free" : "Until " + Clock(v.End))</div>
+            </div>
+        }
+    </div>
+
+    <p class="my-4 text-xl">
+        Seated and waiting: @Visits.Count(x => x.Seated <= Now && Now < x.Start).
+        Finished: @Visits.Count(x => x.End <= Now) of @Visits.Count.
+    </p>
+
+    <h2 class="font-display text-2xl mt-8">Counter timeline (Gantt chart)</h2>
+    @for (int n = 1; n <= 4; n++)
+    {
+        <div class="text-muted mt-2">Counter @n</div>
+        <div class="strip">
+            @foreach (Visit v in Visits.Where(x => x.Counter == n))
+            {
+                <i style="left:@Pct(v.Start);width:@Pct(v.End - v.Start)" title="@v.Id, @Clock(v.Start) to @Clock(v.End)"></i>
+            }
+            <u style="left:@Pct(Now)"></u>
+        </div>
+    }
+</div>
+
+@code {
+    private record Visit(string Id, int Counter, double Seated, double Start, double End);
+    private List<Visit> Visits = new();
+    private int Now = 240;
+    private int End = 1;
+
+    protected override void OnInitialized()
+    {
+        string[] lines = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "Data", "nadra_4_counters.csv"));
+        List<string> head = lines[0].Split(',').ToList();
+        foreach (string line in lines.Skip(1))
+        {
+            string[] c = line.Split(',');
+            double Num(string name) => double.Parse(c[head.IndexOf(name)], CultureInfo.InvariantCulture);
+            Visits.Add(new Visit(c[head.IndexOf("Customer ID")], (int)Num("Counter"),
+                Num("Queue2 Main Wait Start (min)"), Num("Queue3 Service Start (min)"), Num("Queue3 Service End (min)")));
+        }
+        End = (int)Math.Ceiling(Visits.Max(x => x.End));
+    }
+
+    private string Clock(double minutes) => DateTime.Today.AddHours(9).AddMinutes(minutes).ToString("HH:mm");
+
+    private string Pct(double minutes) => (100 * minutes / End).ToString("0.###", CultureInfo.InvariantCulture) + "%";
+}

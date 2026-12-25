@@ -1,0 +1,38 @@
+/* =====================================================================
+   input.css
+   ---------------------------------------------------------------------
+   The starting point Tailwind uses to build wwwroot/css/app.css.
+   It also loads our two fonts from the wwwroot/fonts folder, so the
+   app looks the same with or without internet.
+   ===================================================================== */
+
+/* ---------- Fonts (Cormorant Garamond for headings, Inter for text) ---------- */
+@font-face { font-family: "Cormorant Garamond"; font-weight: 500; font-style: normal; src: url("../fonts/cormorant-garamond-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 600; font-style: normal; src: url("../fonts/cormorant-garamond-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 700; font-style: normal; src: url("../fonts/cormorant-garamond-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 400; font-style: normal; src: url("../fonts/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-style: normal; src: url("../fonts/inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-style: normal; src: url("../fonts/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-style: normal; src: url("../fonts/inter-latin-700-normal.woff2") format("woff2"); }
+
+/* ---------- Tailwind ---------- */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.shell{display:grid;grid-template-columns:210px minmax(0,1fr);min-height:100vh}
+.rail{border-right:4px solid #FFB000;background:#050B14;padding:24px 14px;display:flex;flex-direction:column;gap:8px}
+.rail b{font:600 26px Bahnschrift,Inter,sans-serif;color:#FFB000;margin-bottom:18px}
+.rail a{padding:12px;color:#EAF0F8;font:18px Bahnschrift,Inter,sans-serif;border-radius:4px}
+.rail a.active{background:#FFB000;color:#0B1524}
+h1,h2,h3{text-align:left}
+.board-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24px;align-items:start}
+.board-form>p,.board-form>button,.board-form>div:nth-of-type(n+4){grid-column:1/-1}
+.counters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.counter{background:#050B14;border:1px solid #2A3F5F;border-top:6px solid #2FBF71;padding:16px;text-align:center}
+.counter.free{border-top-color:#2A3F5F}
+.token{font:700 72px Consolas,monospace;color:#FFB000;line-height:1.2}
+.strip{position:relative;height:28px;background:#132238;margin:6px 0}
+.strip i{position:absolute;top:0;bottom:0;background:#FFB000;border-right:2px solid #0B1524}
+.strip u{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff}
+@media(max-width:1000px){.board-form{grid-template-columns:1fr}.counters{grid-template-columns:repeat(2,1fr)}}

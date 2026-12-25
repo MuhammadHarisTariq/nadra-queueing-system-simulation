@@ -1,0 +1,82 @@
+@*
+    =====================================================================
+    GanttCharts.razor  -  one Gantt chart for every server
+    ---------------------------------------------------------------------
+    Each box: customer label inside ("C3" or "Idle"), start time
+    underneath. The very last time is written after the last box.
+    A longer service gives a wider box.
+
+    HOW IT IS USED (in Simulator.razor):
+        <GanttCharts Result="Result" />
+    =====================================================================
+*@
+
+<div class="bg-paper border border-sand rounded-xl p-5 sm:p-6">
+    <h2 class="font-display font-semibold text-xl text-ink mb-4">Gantt Chart</h2>
+
+    @for (int s = 0; s < Result.GanttCharts.Count; s++)
+    {
+        List<GanttBlock> chart = Result.GanttCharts[s];
+
+        <div class="mb-6">
+            @if (Result.IsMultiServer())
+            {
+                <h3 class="font-body text-[11px] uppercase tracking-widest text-muted mb-2">Server @(s + 1)</h3>
+            }
+
+            @if (chart.Count == 0)
+            {
+                <p class="font-body text-sm text-muted italic">No customer was served by this server.</p>
+            }
+            else
+            {
+                <div class="overflow-x-auto pb-2 pl-2">
+                    <div class="flex items-start font-body">
+                        @foreach (GanttBlock block in chart)
+                        {
+                            <div class="shrink-0" style="width: @(BoxWidth(block))px">
+                                <div class="@BoxStyle(block)">@block.Label</div>
+                                <div class="@Styles.GanttTime">@Format.Show(block.Start)</div>
+                            </div>
+                        }
+
+                        @* End time of the last box *@
+                        <div class="shrink-0">
+                            <div class="h-12"></div>
+                            <div class="@Styles.GanttTime">@Format.Show(chart[chart.Count - 1].End)</div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    // The simulation result, given by the page:  <GanttCharts Result="Result" />
+    [Parameter] public SimulationResult Result { get; set; }
+
+    // Width (in pixels) of one box: 10 pixels per minute.
+    // Very short boxes still get 44 pixels so the label fits.
+    private int BoxWidth(GanttBlock block)
+    {
+        int width = (int)((block.End - block.Start) * 10);
+
+        if (width < 44)
+        {
+            width = 44;
+        }
+
+        return width;
+    }
+
+    // Look of a box: grey "Idle" box, or a normal customer box
+    private string BoxStyle(GanttBlock block)
+    {
+        if (block.IsIdle)
+        {
+            return Styles.GanttIdle;
+        }
+        return Styles.GanttBox;
+    }
+}

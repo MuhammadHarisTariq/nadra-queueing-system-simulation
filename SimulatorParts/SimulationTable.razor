@@ -1,0 +1,85 @@
+@*
+    =====================================================================
+    SimulationTable.razor  -  TABLE 2 of the Simulator page
+    ---------------------------------------------------------------------
+    The servicing of every customer: start, end, turnaround, waiting
+    and response time.
+
+    Server column   : only with more than one server
+    Priority column : only when the queue discipline is "Priority"
+
+    HOW IT IS USED (in Simulator.razor):
+        <SimulationTable Result="Result" />
+    =====================================================================
+*@
+
+<div class="bg-paper border border-sand rounded-xl p-5 sm:p-6">
+    <h2 class="font-display font-semibold text-xl text-ink mb-4">
+        Simulation Table &mdash; @DisciplineName()
+    </h2>
+
+    <div class="overflow-x-auto">
+        <table class="w-full font-body text-sm">
+            <thead>
+                <tr>
+                    <th class="@Styles.TableHead">Customer</th>
+                    @if (Result.IsMultiServer())
+                    {
+                        <th class="@Styles.TableHead">Server</th>
+                    }
+                    <th class="@Styles.TableHead">Inter-Arrival Time</th>
+                    <th class="@Styles.TableHead">Arrival Time</th>
+                    @if (Result.IsPriority())
+                    {
+                        <th class="@Styles.TableHead">Priority</th>
+                    }
+                    <th class="@Styles.TableHead">Service Time</th>
+                    <th class="@Styles.TableHead">Service Start</th>
+                    <th class="@Styles.TableHead">Service End</th>
+                    <th class="@Styles.TableHead">Turnaround Time</th>
+                    <th class="@Styles.TableHead">Waiting Time</th>
+                    <th class="@Styles.TableHead">Response Time</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (SimCustomer c in Result.Customers)
+                {
+                    <tr>
+                        <td class="@Styles.TableCell">@c.Number</td>
+                        @if (Result.IsMultiServer())
+                        {
+                            <td class="@Styles.TableCell">@c.Server</td>
+                        }
+                        <td class="@Styles.TableCell">@Format.Show(c.InterArrival)</td>
+                        <td class="@Styles.TableCell">@Format.Show(c.Arrival)</td>
+                        @if (Result.IsPriority())
+                        {
+                            <td class="@Styles.TableCell">@c.Priority</td>
+                        }
+                        <td class="@Styles.TableCell">@Format.Show(c.ServiceTime)</td>
+                        <td class="@Styles.TableCell">@Format.Show(c.ServiceStart)</td>
+                        <td class="@Styles.TableCell">@Format.Show(c.ServiceEnd)</td>
+                        <td class="@Styles.TableCell">@Format.Show(c.Turnaround)</td>
+                        <td class="@Styles.TableCell">@Format.Show(c.Waiting)</td>
+                        <td class="@Styles.TableCell">@Format.Show(c.Response)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    // The simulation result, given by the page:  <SimulationTable Result="Result" />
+    [Parameter] public SimulationResult Result { get; set; }
+
+    // Text in the heading: "Priority Wise" or "FIFO"
+    private string DisciplineName()
+    {
+        if (Result.IsPriority())
+        {
+            return "Priority Wise";
+        }
+        return "FIFO";
+    }
+}

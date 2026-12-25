@@ -1,0 +1,122 @@
+@*
+    =====================================================================
+    RandomObservationsTable.razor  -  TABLE 1 of the Simulator page
+    ---------------------------------------------------------------------
+    The CP lookup table and the random times, side by side, like the
+    hand solution. There is one customer for every CP row.
+
+    Priority column: only when the queue discipline is "Priority".
+
+    HOW IT IS USED (in Simulator.razor):
+        <RandomObservationsTable Result="Result" />
+    The page passes its simulation result in through "Result".
+    =====================================================================
+*@
+
+<div class="bg-paper border border-sand rounded-xl p-5 sm:p-6">
+    <h2 class="font-display font-semibold text-xl text-ink mb-4">Random Observations</h2>
+
+    <div class="overflow-x-auto">
+        <table class="w-full font-body text-sm">
+            <thead>
+                <tr>
+                    <th class="@Styles.TableHead">Customer</th>
+                    <th class="@Styles.TableHead">Cumulative Probability</th>
+                    <th class="@Styles.TableHead">CP Lookup</th>
+                    <th class="@Styles.TableHead">No. of Minutes between Arrival</th>
+                    <th class="@Styles.TableHead">Random Inter-Arrival Time (@Result.Settings.ArrivalDistribution)</th>
+                    <th class="@Styles.TableHead">Random Arrival</th>
+                    <th class="@Styles.TableHead">Random Service Time (@Result.Settings.ServiceDistribution)</th>
+                    @if (Result.IsPriority())
+                    {
+                        <th class="@Styles.TableHead">Random Priority (1 &ndash; 3)</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @for (int i = 0; i < RowCount(); i++)
+                {
+                    <tr>
+                        @* Customer column *@
+                        @if (i < Result.Customers.Count)
+                        {
+                            <td class="@Styles.TableCell">@Result.Customers[i].Number</td>
+                        }
+                        else
+                        {
+                            <td class="@Styles.TableCell"></td>
+                        }
+
+                        @* CP columns *@
+                        @if (i < Result.CpTable.Count)
+                        {
+                            <td class="@Styles.TableCell">@Result.CpTable[i].CumulativeProbability.ToString("F4")</td>
+                            <td class="@Styles.TableCell">@CpLookupText(i)</td>
+                            <td class="@Styles.TableCell">@Result.CpTable[i].Minutes</td>
+                        }
+                        else
+                        {
+                            <td class="@Styles.TableCell"></td>
+                            <td class="@Styles.TableCell"></td>
+                            <td class="@Styles.TableCell"></td>
+                        }
+
+                        @* Random time columns *@
+                        @if (i < Result.Customers.Count)
+                        {
+                            <td class="@Styles.TableCell">@Format.Show(Result.Customers[i].InterArrival)</td>
+                            <td class="@Styles.TableCell">@Format.Show(Result.Customers[i].Arrival)</td>
+                            <td class="@Styles.TableCell">@Format.Show(Result.Customers[i].ServiceTime)</td>
+                        }
+                        else
+                        {
+                            <td class="@Styles.TableCell"></td>
+                            <td class="@Styles.TableCell"></td>
+                            <td class="@Styles.TableCell"></td>
+                        }
+
+                        @* Priority column: priority wise only *@
+                        @if (Result.IsPriority())
+                        {
+                            @if (i < Result.Customers.Count)
+                            {
+                                <td class="@Styles.TableCell">@Result.Customers[i].Priority</td>
+                            }
+                            else
+                            {
+                                <td class="@Styles.TableCell"></td>
+                            }
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    // The simulation result, given by the page:  <RandomObservationsTable Result="Result" />
+    // ([Parameter] and { get; set; } are what Blazor needs to receive a value from the page.)
+    [Parameter] public SimulationResult Result { get; set; }
+
+    // Number of rows: one customer for every CP row, so both lists have the same
+    // length. (We take the longer one, just to be safe.)
+    private int RowCount()
+    {
+        if (Result.CpTable.Count > Result.Customers.Count)
+        {
+            return Result.CpTable.Count;
+        }
+        return Result.Customers.Count;
+    }
+
+    // The CP lookup of a row. The first row is written as just "0", like the hand solution.
+    private string CpLookupText(int i)
+    {
+        if (i == 0)
+        {
+            return "0";
+        }
+        return Result.CpTable[i].CpLookup.ToString("F4");
+    }
+}

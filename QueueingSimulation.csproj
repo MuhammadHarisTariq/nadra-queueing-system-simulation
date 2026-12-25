@@ -1,0 +1,65 @@
+<!--
+  QueueingSimulation.csproj
+  Project settings. Read by Visual Studio / the "dotnet" tool when it builds the app.
+
+  DESKTOP VERSION (Blazor Hybrid):
+  The app opens in its own Windows window (MainForm.cs) and shows our
+  Razor pages inside it. No browser and no localhost are used.
+-->
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <!-- Build a Windows program (.exe) without a black console window -->
+    <OutputType>WinExe</OutputType>
+
+    <!-- Which version of .NET to build for ("-windows" = Windows only) -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+
+    <!-- We use a Windows Forms window to hold our pages -->
+    <UseWindowsForms>true</UseWindowsForms>
+
+    <!-- Turned off to keep the code simple (no extra "null" warnings) -->
+    <Nullable>disable</Nullable>
+
+    <!-- Lets us skip common "using System;" lines at the top of files -->
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- The base name used for our folders (QueueingSimulation.Models, etc.) -->
+    <RootNamespace>QueueingSimulation</RootNamespace>
+
+    <!-- Name shown in Task Manager / the window's taskbar button -->
+    <AssemblyTitle>Queueing Simulation</AssemblyTitle>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Windows Forms adds "using System.Drawing" and "using System.Windows.Forms"
+         to every file. We switch them off so their names (Label, Button ...)
+         can never clash with ours. Only MainForm.cs and Program.cs use them. -->
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The control that shows Razor pages inside a Windows Forms window -->
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.WindowsForms" Version="10.0.*" />
+
+    <!-- Security fix: the WebView package above brings in Microsoft.Extensions.Validation
+         10.0.0, which has a known vulnerability (GHSA-rqwp-67g9-2w53). This line makes
+         the project use the fixed version instead. Our own code does not use it. -->
+    <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
+  </ItemGroup>
+
+  <!-- The WebView2 package also adds its WPF library (Microsoft.Web.WebView2.Wpf.dll).
+       We use Windows Forms, not WPF, so that library is never used. Leaving it in only
+       causes the "MSB3277 WindowsBase" warning, so we take it out before the build. -->
+  <Target Name="RemoveUnusedWebView2Wpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <None Update="Data\nadra_4_counters.csv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

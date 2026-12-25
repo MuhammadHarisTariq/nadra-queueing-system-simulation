@@ -1,0 +1,151 @@
+@*
+    =====================================================================
+    TimeGraphChart.razor  -  ONE Q(t) or B(t) graph (design only)
+    ---------------------------------------------------------------------
+    Drawn like the next event simulation:
+      - hatched step graph
+      - arrivals (c1, c2 ...) and departures (d1, d2 ...) marked with
+        arrows under the time axis
+      - B(t) only: busy period names above the graph
+
+    Number = 0        ->  Q(t): customers in the queue (all customers)
+    Number = 1, 2 ... ->  B(t) of server 1, 2 ...  (1 = busy, 0 = idle)
+
+    All the drawing maths (positions, arrows ...) is in TimeGraphChart.razor.cs
+
+    HOW IT IS USED (in Simulator.razor):
+        <TimeGraphChart Result="Result" Graph="Result.QueueGraph" Number="0" />
+    =====================================================================
+*@
+
+@{
+    // Work out the arrows + labels once; they are drawn in two passes below
+    List<EventMark> marks = EventMarks();
+}
+
+<div class="mb-8">
+    <h3 class="font-body text-[11px] uppercase tracking-widest text-muted mb-2">
+        @if (IsQueue())
+        {
+            <span>Q(t) &mdash; number of customers in queue</span>
+        }
+        else if (Result.IsMultiServer())
+        {
+            <span>B(t) &mdash; Server @Number (1 = busy, 0 = idle)</span>
+        }
+        else
+        {
+            <span>B(t) &mdash; server status (1 = busy, 0 = idle)</span>
+        }
+    </h3>
+
+    <svg viewBox="0 0 @N(GraphWidth) @N(GraphHeight())" class="w-full h-auto font-body">
+        <defs>
+            @* Diagonal lines used to shade the graph, like the hand drawing *@
+            <pattern id="@HatchId()" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)">
+                <line x1="0" y1="0" x2="0" y2="8" stroke="#FFB000" stroke-width="1.4" />
+            </pattern>
+            @* Arrow head for the axes and the event marks *@
+            <marker id="arrow-@HatchId()" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+                <path d="M 0 0 L 8 4 L 0 8 Z" fill="#EAF0F8" />
+            </marker>
+        </defs>
+
+        @* Hatched area + step line *@
+        <path d="@StepPath()" fill="url(#@HatchId())" stroke="#EAF0F8" stroke-width="2" />
+
+        @* Left axis with the levels 0, 1, 2 ... and its name Q(t) / B(t) *@
+        <line x1="@N(GraphLeft)" y1="@N(Y(0))" x2="@N(GraphLeft)" y2="@N(GraphTop - 18)" stroke="#EAF0F8" stroke-width="1.5" marker-end="url(#arrow-@HatchId())" />
+        <text x="@N(GraphLeft + 8)" y="@N(GraphTop - 14)" font-size="14" font-weight="600" fill="#EAF0F8">@AxisName()</text>
+        @for (int level = 0; level <= GraphMax(); level++)
+        {
+            <g>
+                <line x1="@N(GraphLeft - 5)" y1="@N(Y(level))" x2="@N(GraphLeft)" y2="@N(Y(level))" stroke="#EAF0F8" />
+                <text x="@N(GraphLeft - 10)" y="@N(Y(level) + 4)" text-anchor="end" font-size="13" fill="#8FA3BF">@LevelLabel(level)</text>
+            </g>
+        }
+
+        @* Time axis with the times, and "t" at its end *@
+        <line x1="@N(GraphLeft)" y1="@N(Y(0))" x2="@N(GraphWidth - 8)" y2="@N(Y(0))" stroke="#EAF0F8" stroke-width="1.5" marker-end="url(#arrow-@HatchId())" />
+        <text x="@N(GraphWidth - 4)" y="@N(Y(0) - 8)" text-anchor="end" font-size="14" font-style="italic" fill="#EAF0F8">t</text>
+        @foreach (double t in TimeTicks())
+        {
+            <g>
+                <line x1="@N(X(t))" y1="@N(Y(0) - 4)" x2="@N(X(t))" y2="@N(Y(0) + 4)" stroke="#EAF0F8" />
+                <text x="@N(X(t))" y="@N(Y(0) + 18)" text-anchor="middle" font-size="12" fill="#8FA3BF">@Format.Show(t)</text>
+            </g>
+        }
+
+        @* B(t) only: busy period names above the graph *@
+        @if (IsQueue() == false)
+        {
+            @for (int b = 0; b < Graph.Areas.Count; b++)
+            {
+                GraphArea period = Graph.Areas[b];
+                <g>
+                    <text x="@N((X(period.Start) + X(period.End)) / 2)" y="@N(Y(PeakLevel(period)) - 8)"
+                          text-anchor="middle" font-size="12" font-weight="600" fill="#EAF0F8">@BusyPeriodLabel(b + 1, period)</text>
+                </g>
+            }
+        }
+
+        @* Row names for the event marks *@
+        <text x="4" y="@N(EventRowY(0))" font-size="12" font-weight="600" fill="#FFB000">Arrivals</text>
+        <text x="4" y="@N(EventRowY(1))" font-size="12" font-weight="600" fill="#EAF0F8">Departures</text>
+
+        @* Event marks: arrivals point UP to the axis, departures point DOWN from it.
+           All arrows are drawn first, then all labels on top of them, so no arrow
+           crosses a label (each label has a thin outline in the card colour). *@
+        @foreach (EventMark mark in marks)
+        {
+            <g>
+                @if (mark.IsArrival)
+                {
+                    <line x1="@N(mark.X)" y1="@N(mark.LabelY - 12)" x2="@N(mark.X)" y2="@N(Y(0) + 3)"
+                          stroke="#FFB000" stroke-dasharray="3 3" marker-end="url(#arrow-@HatchId())" />
+                }
+                else
+                {
+                    <line x1="@N(mark.X)" y1="@N(Y(0))" x2="@N(mark.X)" y2="@N(mark.LabelY - 14)"
+                          stroke="#EAF0F8" stroke-dasharray="3 3" marker-end="url(#arrow-@HatchId())" />
+                }
+            </g>
+        }
+        @foreach (EventMark mark in marks)
+        {
+            <g>
+                <text x="@N(mark.X)" y="@N(mark.LabelY)" text-anchor="middle" font-size="11"
+                      stroke="#132238" stroke-width="4" paint-order="stroke"
+                      fill="@LabelColor(mark)">@mark.Text</text>
+            </g>
+        }
+    </svg>
+
+    @* Written list under each graph *@
+    @if (IsQueue())
+    {
+        @if (Graph.Areas.Count == 0)
+        {
+            <p class="@Styles.Hint">No customer had to wait, so Q(t) stayed 0 (area = 0).</p>
+        }
+        else
+        {
+            <p class="@Styles.Hint">
+                @foreach (GraphArea area in Graph.Areas)
+                {
+                    <span class="mr-4 inline-block">@area.Label = @Format.Show(area.Area) &nbsp;(t = @Format.Show(area.Start) to @Format.Show(area.End))</span>
+                }
+            </p>
+        }
+    }
+    else
+    {
+        <p class="@Styles.Hint">
+            @for (int b = 0; b < Graph.Areas.Count; b++)
+            {
+                GraphArea period = Graph.Areas[b];
+                <span class="mr-4 inline-block">Busy period @(b + 1) (@period.Label): [@Format.Show(period.Start), @Format.Show(period.End)] &nbsp;length = @Format.Show(period.End - period.Start)</span>
+            }
+        </p>
+    }
+</div>

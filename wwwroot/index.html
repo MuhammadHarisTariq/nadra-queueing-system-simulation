@@ -1,0 +1,30 @@
+<!--
+    =====================================================================
+    index.html
+    ---------------------------------------------------------------------
+    The outer HTML "shell" shown inside the app window (it replaces the
+    App.razor file of the web version). It is loaded once and holds:
+      - our styles and fonts   (css/app.css, built from the Styling folder)
+      - <div id="app">         (where our pages are shown, see MainForm.cs)
+    =====================================================================
+-->
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Queueing Simulation</title>
+    <base href="/" />
+
+    <!-- Styles and fonts (saved inside the app, so no internet is needed) -->
+    <link rel="stylesheet" href="css/app.css" />
+</head>
+<body class="h-full min-h-screen font-body bg-cream text-ink antialiased">
+
+    <!-- The actual page (Calculator or Simulator) is displayed here -->
+    <div id="app">Loading...</div>
+
+    <!-- Microsoft's small script that connects this page to our C# code -->
+    <script src="_framework/blazor.webview.js"></script>
+</body>
+</html>

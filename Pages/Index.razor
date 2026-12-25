@@ -1,0 +1,406 @@
+@*
+    =====================================================================
+    Index.razor  -  THE LOOK OF THE PAGE (design only)
+    MODULE 1: Queuing Analytical Calculator   (Module 2, the Simulator,
+              is in Simulator.razor)
+    ---------------------------------------------------------------------
+    This file only describes WHAT YOU SEE on screen.
+    All the thinking (checking inputs, doing the maths) is in:
+
+        Index.razor.cs  ->  reads inputs and clicks the right calculator
+        Calculators/    ->  MM1Calculator, MG1Calculator, GG1Calculator   (single server)
+                            MMcCalculator, MGcCalculator, GGcCalculator   (multi server)
+
+    QUICK GUIDE TO THE SPECIAL WORDS USED BELOW:
+      @page "/calculator"            = this is the home page
+      @bind="Something"    = keeps a text box / dropdown connected to a
+                             variable in Index.razor.cs (type in the box ->
+                             variable updates, and the other way round)
+      @onclick="Calculate" = run the Calculate() method when clicked
+      @if (...) { }        = only show this part when the condition is true
+      @Something           = print the value of "Something" on the page
+      class="@Styles.Input"= use the style list called "Input" from
+                             Helpers/Styles.cs
+
+    Comments written in this style never appear on screen.
+    =====================================================================
+*@
+
+@page "/calculator"
+
+<PageTitle>Queuing Analytical Calculator</PageTitle>
+
+@* Outer container for the whole page *@
+<div class="min-h-screen bg-cream px-4 py-8">
+
+    @* ============================================================ *@
+    @* SECTION 1: Page title and subtitle                           *@
+    @* ============================================================ *@
+    <div class="mb-8 max-w-6xl mx-auto">
+        <h1 class="font-display font-semibold tracking-wide text-4xl sm:text-5xl text-ink">
+            Queuing Analytical Calculator
+        </h1>
+        <p class="mt-2 font-body text-muted text-xs sm:text-sm tracking-[0.25em] uppercase">
+            Single &amp; Multi Server &middot; M/M &middot; M/G &middot; G/G Analytical Calculator
+        </p>
+    </div>
+
+    @* The main card that holds the whole form *@
+    <div class="max-w-6xl mx-auto bg-paper border border-sand rounded-xl shadow-sm p-6 sm:p-10">
+
+        @* ============================================================ *@
+        @* SECTION 2: Shows which model is currently selected           *@
+        @* ============================================================ *@
+        <div class="text-center mb-7 pb-6 border-b border-sand">
+            <span class="font-body text-[11px] uppercase tracking-widest text-muted">Selected Queuing Model</span>
+            <div class="mt-1 font-display text-2xl font-semibold text-ink">@ModelLabel(SelectedModel)</div>
+        </div>
+
+        @* ============================================================ *@
+        @* SECTION 2b: Dropdown to choose Single Server or Multi Server *@
+        @* ============================================================ *@
+        <div class="mb-3">
+            <label class="@Styles.Label">Server Type</label>
+            <div class="relative">
+                <select @bind="ServerType" class="@Styles.Select">
+                    <option value="Single">Single Server</option>
+                    <option value="Multi">Multi Server</option>
+                </select>
+                <span class="@Styles.Arrow">&#9662;</span>
+            </div>
+        </div>
+
+        @* ============================================================ *@
+        @* SECTION 3: Dropdown to choose the model                      *@
+        @*   Single server : M/M/1, M/G/1 or G/G/1                      *@
+        @*   Multi server  : M/M/c, M/G/c or G/G/c                      *@
+        @*   (ModelLabel gives the right text for each option)          *@
+        @* ============================================================ *@
+        <div class="mb-3">
+            <label class="@Styles.Label">Queuing Model</label>
+            <div class="relative">
+                <select @bind="SelectedModel" class="@Styles.Select">
+                    <option value="None">Select a model&hellip;</option>
+                    <option value="MM1">@ModelLabel("MM1")</option>
+                    <option value="MG1">@ModelLabel("MG1")</option>
+                    <option value="GG1">@ModelLabel("GG1")</option>
+                </select>
+                <span class="@Styles.Arrow">&#9662;</span>
+            </div>
+        </div>
+
+        <p class="font-body text-[11px] text-muted mb-7 text-center italic">
+            All time values you enter are assumed to be in <strong>minutes</strong>.
+            Use the Results Unit selector below to view Wq and W in seconds, minutes, or hours.
+        </p>
+
+        @* The input sections only appear once a model has been chosen *@
+        @if (SelectedModel != "None")
+        {
+            @* ============================================================ *@
+            @* SECTION 4: NUMBER OF SERVERS (multi server only)             *@
+            @*   type="number" with step="1" = whole numbers only           *@
+            @* ============================================================ *@
+            @if (IsMultiServer())
+            {
+                <div class="mb-7 pb-6 border-b border-sand">
+                    <h3 class="font-display font-semibold text-ink mb-3">Number of Servers</h3>
+                    <input type="number" step="1" min="1" class="@Styles.Input"
+                           placeholder="Number of Servers (c)"
+                           @bind="NumberOfServers" />
+                </div>
+            }
+
+            @* ============================================================ *@
+            @* SECTION 5: INTER-ARRIVAL TIME inputs                         *@
+            @*   M/M/1, M/G/1 : Rate-or-Mean only                           *@
+            @*   G/G/1        : Distribution choice first, then the rest    *@
+            @* ============================================================ *@
+            <div class="mb-7 pb-6 border-b border-sand">
+                <h3 class="font-display font-semibold text-ink mb-3">Inter-Arrival Time</h3>
+
+                @* Only G/G/1: choose which distribution the inter-arrival time follows *@
+                @if (ArrivalHasDistribution())
+                {
+                    <label class="@Styles.Label">Variability Input Type</label>
+                    <div class="relative mb-3">
+                        <select @bind="ArrivalDistribution" class="@Styles.Select">
+                            <option value="Uniform">Uniform Distribution</option>
+                            <option value="Normal">Normal Distribution</option>
+                            <option value="Gamma">Gamma Distribution</option>
+                        </select>
+                        <span class="@Styles.Arrow">&#9662;</span>
+                    </div>
+                }
+
+                @if (ArrivalIsUniform())
+                {
+                    @* Uniform chosen: just two boxes (mean and variance are worked out for you) *@
+                    <div class="grid grid-cols-2 gap-4">
+                        <input type="number" step="any" class="@Styles.Input"
+                               placeholder="Minimum"
+                               @bind="ArrivalMin" />
+                        <input type="number" step="any" class="@Styles.Input"
+                               placeholder="Maximum"
+                               @bind="ArrivalMax" />
+                    </div>
+                    <p class="@Styles.Hint">
+                        
+                    </p>
+                }
+                else if (ArrivalIsGamma())
+                {
+                    @* Gamma chosen: just two boxes, k and theta (mean and variance are worked out for you) *@
+                    <div class="grid grid-cols-2 gap-4">
+                        <input type="number" step="any" class="@Styles.Input"
+                               placeholder="k (shape parameter)"
+                               @bind="ArrivalK" />
+                        <input type="number" step="any" class="@Styles.Input"
+                               placeholder="θ (scale parameter)"
+                               @bind="ArrivalTheta" />
+                    </div>
+                    <p class="@Styles.Hint">
+                        
+                    </p>
+                }
+                else
+                {
+                    @* Rate-wise or Mean-wise dropdown *@
+                    <label class="@Styles.Label">Input Type</label>
+                    <div class="relative mb-3">
+                        <select @bind="ArrivalMode" class="@Styles.Select">
+                            <option value="Mean">Mean-wise (mean inter-arrival time)</option>
+                            <option value="Rate">Rate-wise (arrival rate &lambda;)</option>
+                        </select>
+                        <span class="@Styles.Arrow">&#9662;</span>
+                    </div>
+
+                    @* The main number box *@
+                    <input type="number" step="any" class="@Styles.Input"
+                           placeholder="@ArrivalPlaceholder()"
+                           @bind="ArrivalValue" />
+
+                    @* Only G/G/1 with Normal: also ask for the standard deviation *@
+                    @if (ArrivalIsNormal())
+                    {
+                        <input type="number" step="any" class="@Styles.InputSpaced"
+                               placeholder="Standard Deviation of Inter-Arrival Time"
+                               @bind="ArrivalStdDev" />
+                    }
+                }
+            </div>
+
+            @* ============================================================ *@
+            @* SECTION 6: SERVICE TIME inputs                               *@
+            @*   M/M/1        : Rate-or-Mean only                           *@
+            @*   M/G/1, G/G/1 : Distribution choice first, then the rest    *@
+            @* ============================================================ *@
+            <div class="mb-6">
+                <h3 class="font-display font-semibold text-ink mb-3">Service Time</h3>
+
+                @* M/G/1 and G/G/1: choose which distribution the service time follows *@
+                @if (ServiceHasDistribution())
+                {
+                    <label class="@Styles.Label">Variability Input Type</label>
+                    <div class="relative mb-3">
+                        <select @bind="ServiceDistribution" class="@Styles.Select">
+                            <option value="Uniform">Uniform Distribution</option>
+                            <option value="Normal">Normal Distribution</option>
+                            <option value="Gamma">Gamma Distribution</option>
+                        </select>
+                        <span class="@Styles.Arrow">&#9662;</span>
+                    </div>
+                }
+
+                @if (ServiceIsUniform())
+                {
+                    @* Uniform chosen: just two boxes (mean and variance are worked out for you) *@
+                    <div class="grid grid-cols-2 gap-4">
+                        <input type="number" step="any" class="@Styles.Input"
+                               placeholder="Minimum"
+                               @bind="ServiceMin" />
+                        <input type="number" step="any" class="@Styles.Input"
+                               placeholder="Maximum"
+                               @bind="ServiceMax" />
+                    </div>
+                    <p class="@Styles.Hint">
+                        
+                    </p>
+                }
+                else if (ServiceIsGamma())
+                {
+                    @* Gamma chosen: just two boxes, k and theta (mean and variance are worked out for you) *@
+                    <div class="grid grid-cols-2 gap-4">
+                        <input type="number" step="any" class="@Styles.Input"
+                               placeholder="k (shape parameter)"
+                               @bind="ServiceK" />
+                        <input type="number" step="any" class="@Styles.Input"
+                               placeholder="θ (scale parameter)"
+                               @bind="ServiceTheta" />
+                    </div>
+                    <p class="@Styles.Hint">
+                    
+                    </p>
+                }
+                else
+                {
+                    @* Rate-wise or Mean-wise dropdown *@
+                    <label class="@Styles.Label">Input Type</label>
+                    <div class="relative mb-3">
+                        <select @bind="ServiceMode" class="@Styles.Select">
+                            <option value="Mean">Mean-wise (mean service time)</option>
+                            <option value="Rate">Rate-wise (service rate &mu;)</option>
+                        </select>
+                        <span class="@Styles.Arrow">&#9662;</span>
+                    </div>
+
+                    @* The main number box *@
+                    <input type="number" step="any" class="@Styles.Input"
+                           placeholder="@ServicePlaceholder()"
+                           @bind="ServiceValue" />
+
+                    @* M/G/1 and G/G/1 with Normal: also ask for the standard deviation *@
+                    @if (ServiceIsNormal())
+                    {
+                        <input type="number" step="any" class="@Styles.InputSpaced"
+                               placeholder="Standard Deviation of Service Time"
+                               @bind="ServiceStdDev" />
+                    }
+                }
+            </div>
+        }
+
+        @* ============================================================ *@
+        @* SECTION 7: Calculate button                                  *@
+        @* ============================================================ *@
+        <div class="mt-2">
+            <button @onclick="Calculate" class="@Styles.Button">Calculate</button>
+        </div>
+
+        @* ============================================================ *@
+        @* SECTION 8: Error message (only shown when there is one)      *@
+        @* ============================================================ *@
+        @if (ErrorMessage != "")
+        {
+            <div class="@Styles.ErrorBox">@ErrorMessage</div>
+        }
+
+        @* ============================================================ *@
+        @* SECTION 9: Results (only shown after a successful Calculate) *@
+        @* ============================================================ *@
+        @if (ShowResults)
+        {
+            <div class="mt-8 bg-cream border border-sand rounded-xl p-5 sm:p-6">
+
+                @* Results heading on the left, unit dropdown on the right *@
+                <div class="flex items-center justify-between mb-4 gap-4 flex-wrap">
+                    <h2 class="font-display font-semibold text-xl text-ink">
+                        Results &mdash; @Result.ModelName
+                    </h2>
+                    <div class="relative">
+                        <select @bind="ResultUnit" class="@Styles.SelectSmall">
+                            <option value="Seconds">Seconds</option>
+                            <option value="Minutes">Minutes</option>
+                            <option value="Hours">Hours</option>
+                        </select>
+                        <span class="@Styles.ArrowSmall">&#9662;</span>
+                    </div>
+                </div>
+
+                <table class="w-full font-body text-sm">
+                    <tbody>
+
+                        @* Times: shown in the unit chosen in the dropdown above *@
+                        <tr class="@Styles.Row">
+                            <td class="@Styles.CellLabel">Mean Inter-Arrival Time</td>
+                            <td class="@Styles.CellValue">@ShowTime(Result.MeanArrival)</td>
+                        </tr>
+                        <tr class="@Styles.Row">
+                            <td class="@Styles.CellLabel">Mean Service Time</td>
+                            <td class="@Styles.CellValue">@ShowTime(Result.MeanService)</td>
+                        </tr>
+
+                        @* Squared coefficients of variation: G/G/1 only
+                        @if (Result.ModelCode == "GG1")
+                        {
+                            <tr class="@Styles.Row">
+                                <td class="@Styles.CellLabel">C&sup2;a &mdash; Squared coefficient of variation (arrival)</td>
+                                <td class="@Styles.CellValue">@Result.Ca2.ToString("F4")</td>
+                            </tr>
+                            <tr class="@Styles.Row">
+                                <td class="@Styles.CellLabel">C&sup2;s &mdash; Squared coefficient of variation (service)</td>
+                                <td class="@Styles.CellValue">@Result.Cs2.ToString("F4")</td>
+                            </tr>
+                        } *@
+
+                        @* Number of servers: multi server only *@
+                        @if (ResultIsMultiServer())
+                        {
+                            <tr class="@Styles.Row">
+                                <td class="@Styles.CellLabel">c &mdash; Number of servers</td>
+                                <td class="@Styles.CellValue">@Result.Servers</td>
+                            </tr>
+                        }
+
+                        @* Rates, utilization and idle probability *@
+                        <tr class="@Styles.Row">
+                            <td class="@Styles.CellLabel">&lambda; &mdash; Arrival rate (per minute)</td>
+                            <td class="@Styles.CellValue">@Result.Lambda.ToString("F4")</td>
+                        </tr>
+                        <tr class="@Styles.Row">
+                            <td class="@Styles.CellLabel">&mu; &mdash; Service rate (per minute)</td>
+                            <td class="@Styles.CellValue">@Result.Mu.ToString("F4")</td>
+                        </tr>
+                        <tr class="@Styles.Row">
+                            <td class="@Styles.CellLabel">&rho; &mdash; Server utilization</td>
+                            <td class="@Styles.CellValue">@Result.Rho.ToString("F4")</td>
+                        </tr>
+                        @* Single server: P0 = chance the server is idle.
+                           Multi server : P0 = chance the whole system is empty. *@
+                        <tr class="@Styles.Row">
+                            @if (ResultIsMultiServer())
+                            {
+                                <td class="@Styles.CellLabel">P0 &mdash; Probability system is empty</td>
+                            }
+                            else
+                            {
+                                <td class="@Styles.CellLabel">P0 &mdash; Probability server is idle</td>
+                            }
+                            <td class="@Styles.CellValue">@Result.IdleProbability.ToString("P2")</td>
+                        </tr>
+
+                        @* Counts of customers *@
+                        <tr class="@Styles.Row">
+                            <td class="@Styles.CellLabel">L &mdash; Mean number in system</td>
+                            <td class="@Styles.CellValue">@Result.L.ToString("F4")</td>
+                        </tr>
+                        <tr class="@Styles.Row">
+                            <td class="@Styles.CellLabel">Lq &mdash; Mean number in queue</td>
+                            <td class="@Styles.CellValue">@Result.Lq.ToString("F4")</td>
+                        </tr>
+
+                        @* Waiting times: shown in the unit chosen in the dropdown *@
+                        <tr class="@Styles.Row">
+                            <td class="@Styles.CellLabel">W &mdash; Mean waiting time in system</td>
+                            <td class="@Styles.CellValue">@ShowTime(Result.W)</td>
+                        </tr>
+                        <tr>
+                            <td class="@Styles.CellLabel">Wq &mdash; Mean waiting time in queue</td>
+                            <td class="@Styles.CellValue">@ShowTime(Result.Wq)</td>
+                        </tr>
+
+                    </tbody>
+                </table>
+            </div>
+        }
+
+    </div>
+
+    @* ============================================================ *@
+    @* SECTION 10: Footer note                                      *@
+    @* ============================================================ *@
+    <p class="text-center font-body text-[11px] text-muted mt-8">
+        
+    </p>
+
+</div>

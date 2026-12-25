@@ -1,0 +1,123 @@
+@*
+    =====================================================================
+    PerformanceMeasures.razor  -  the last section of the Simulator page
+    ---------------------------------------------------------------------
+    Each value also shows its working, e.g. "22 / 8 = 2.7500 min".
+    The numbers themselves are worked out in Simulators/SimulationStatistics.cs.
+
+    Priority wise rows: only when the queue discipline is "Priority".
+
+    HOW IT IS USED (in Simulator.razor):
+        <PerformanceMeasures Result="Result" />
+    =====================================================================
+*@
+
+<div class="bg-paper border border-sand rounded-xl p-5 sm:p-6">
+    <h2 class="font-display font-semibold text-xl text-ink mb-4">Performance Measures</h2>
+
+    <table class="w-full font-body text-sm">
+        <tbody>
+            <tr class="@Styles.Row">
+                <td class="@Styles.CellLabel">Average inter-arrival time</td>
+                <td class="@Styles.CellValue">@Format.Show(Result.TotalInterArrival) / @Result.CustomerCount = @Format.Show4(Result.AvgInterArrival) min</td>
+            </tr>
+            <tr class="@Styles.Row">
+                <td class="@Styles.CellLabel">Average service time</td>
+                <td class="@Styles.CellValue">@Format.Show(Result.TotalService) / @Result.CustomerCount = @Format.Show4(Result.AvgService) min</td>
+            </tr>
+            <tr class="@Styles.Row">
+                <td class="@Styles.CellLabel">Average turnaround time</td>
+                <td class="@Styles.CellValue">@Format.Show(Result.TotalTurnaround) / @Result.CustomerCount = @Format.Show4(Result.AvgTurnaround) min</td>
+            </tr>
+            <tr class="@Styles.Row">
+                <td class="@Styles.CellLabel">Average waiting time</td>
+                <td class="@Styles.CellValue">@Format.Show(Result.TotalWaiting) / @Result.CustomerCount = @Format.Show4(Result.AvgWaiting) min</td>
+            </tr>
+            <tr class="@Styles.Row">
+                <td class="@Styles.CellLabel">Average response time</td>
+                <td class="@Styles.CellValue">@Format.Show(Result.TotalResponse) / @Result.CustomerCount = @Format.Show4(Result.AvgResponse) min</td>
+            </tr>
+
+            @* Priority wise averages: one row per priority (1, 2, 3) for each measure *@
+            @if (Result.IsPriority())
+            {
+                @for (int p = 1; p <= 3; p++)
+                {
+                    <tr class="@Styles.Row">
+                        <td class="@Styles.CellLabel">Average turnaround time &mdash; Priority @p</td>
+                        <td class="@Styles.CellValue">@PriorityAverage(Result.PriorityTurnaround, p)</td>
+                    </tr>
+                }
+                @for (int p = 1; p <= 3; p++)
+                {
+                    <tr class="@Styles.Row">
+                        <td class="@Styles.CellLabel">Average waiting time &mdash; Priority @p</td>
+                        <td class="@Styles.CellValue">@PriorityAverage(Result.PriorityWaiting, p)</td>
+                    </tr>
+                }
+                @for (int p = 1; p <= 3; p++)
+                {
+                    <tr class="@Styles.Row">
+                        <td class="@Styles.CellLabel">Average response time &mdash; Priority @p</td>
+                        <td class="@Styles.CellValue">@PriorityAverage(Result.PriorityResponse, p)</td>
+                    </tr>
+                }
+            }
+
+            @* One utilization row for every server: its service time / TOTAL service time *@
+            @for (int s = 0; s < Result.ServerUtilization.Count; s++)
+            {
+                <tr class="@Styles.Row">
+                    <td class="@Styles.CellLabel">
+                        @UtilizationLabel(s)
+                    </td>
+                    <td class="@Styles.CellValue">
+                        @Format.Show(Result.ServerBusyTime[s]) / @Format.Show(Result.TotalService) = @Result.ServerUtilization[s].ToString("P2")
+                    </td>
+                </tr>
+            }
+
+            <tr>
+                <td class="@Styles.CellLabel">Total system utilization</td>
+                <td class="@Styles.CellValue">
+                    @Format.Show(Result.TotalService) / (@Result.Settings.Servers &times; @Format.Show(Result.TotalTime)) = @Result.SystemUtilization.ToString("P2")
+                </td>
+            </tr>
+        </tbody>
+    </table>
+
+    @if (Result.Note != "")
+    {
+        <p class="@Styles.Hint">@Result.Note</p>
+    }
+</div>
+
+@code {
+    // The simulation result, given by the page:  <PerformanceMeasures Result="Result" />
+    [Parameter] public SimulationResult Result { get; set; }
+
+    // Working of one priority wise average, e.g. "25 / 4 = 6.2500 min".
+    // totals[p] = sum for priority p, Result.PriorityCount[p] = how many customers had it.
+    private string PriorityAverage(double[] totals, int p)
+    {
+        int count = Result.PriorityCount[p];
+
+        if (count == 0)
+        {
+            return "no customer with priority " + p;
+        }
+
+        return Format.Show(totals[p]) + " / " + count + " = " + Format.Show4(totals[p] / count) + " min";
+    }
+
+    // "Server utilization" (one server), or "Server utilization (Server 2)" (many servers).
+    // s starts at 0, so server number = s + 1.
+    private string UtilizationLabel(int s)
+    {
+        if (Result.IsMultiServer())
+        {
+            return "Server utilization (Server " + (s + 1) + ")";
+        }
+        return "Server utilization";
+    }
+}

@@ -1,0 +1,246 @@
+@*
+    =====================================================================
+    Simulator.razor  -  THE LOOK OF THE SIMULATOR PAGE (design only)
+    ---------------------------------------------------------------------
+    This file only describes WHAT YOU SEE on screen.
+    All the thinking is in:
+
+        Simulator.razor.cs  ->  reads inputs and starts the simulation
+        Simulators/         ->  CpLookupBuilder, CustomerGenerator,
+                                ServerScheduler, SimulationStatistics,
+                                GraphBuilder, QueueSimulator (runs them in order)
+
+    The page has:
+      - the input card        (arrival, service, simulation)   <- in THIS file
+    and, after clicking Simulate, these parts. Each one is its own small
+    file in the SimulatorParts folder ("components"):
+      - TABLE 1               RandomObservationsTable.razor
+      - TABLE 2               SimulationTable.razor
+      - GANTT CHARTS          GanttCharts.razor
+      - Q(t) / B(t) GRAPHS    TimeGraphChart.razor (+ .razor.cs)
+      - PERFORMANCE MEASURES  PerformanceMeasures.razor
+
+    A component is used like an HTML tag. For example
+        <GanttCharts Result="Result" />
+    shows the Gantt charts of our simulation result "Result".
+
+    Same special words as Index.razor (@bind, @onclick, @if, @foreach ...).
+    @foreach (...) { }  = repeat this part once for every item in a list
+    =====================================================================
+*@
+
+@page "/simulator"
+
+<PageTitle>Queuing Simulator</PageTitle>
+
+@* Outer container for the whole page *@
+<div class="min-h-screen bg-cream px-4 py-8">
+
+    @* ============================================================ *@
+    @* SECTION 1: Page title and subtitle                           *@
+    @* ============================================================ *@
+    <div class="mb-8 max-w-6xl mx-auto">
+        <h1 class="font-display font-semibold tracking-wide text-4xl sm:text-5xl text-ink">
+            Queuing Simulator
+        </h1>
+        <p class="mt-2 font-body text-muted text-xs sm:text-sm tracking-[0.25em] uppercase">
+            Discrete Event Simulation &middot; CP Lookup &middot; FIFO &amp; Priority
+        </p>
+    </div>
+
+    @* The main card that holds the whole form *@
+    <div class="max-w-6xl mx-auto board-form bg-paper border border-sand rounded-xl shadow-sm p-6 sm:p-10">
+
+        <p class="font-body text-[11px] text-muted mb-7 text-center italic">
+            All time values you enter are assumed to be in <strong>minutes</strong>.
+        </p>
+
+        @* ============================================================ *@
+        @* SECTION 2: ARRIVAL inputs                                    *@
+        @*   Poisson : lambda                                           *@
+        @*   Uniform               : a and b (whole minutes)            *@
+        @* ============================================================ *@
+        <div class="mb-7 pb-6 border-b border-sand">
+            <h3 class="font-display font-semibold text-ink mb-3">Arrival</h3>
+
+            <label class="@Styles.Label">Distribution</label>
+            <div class="relative mb-3">
+                <select @bind="ArrivalDistribution" class="@Styles.Select">
+                    <option value="Poisson">Poisson Distribution</option>
+                    <option value="Uniform">Uniform Distribution</option>
+                </select>
+                <span class="@Styles.Arrow">&#9662;</span>
+            </div>
+
+            @if (ArrivalIsUniform())
+            {
+                @* Uniform: a and b are whole numbers (they are minutes in the CP table) *@
+                <div class="grid grid-cols-2 gap-4">
+                    <input type="number" step="1" min="0" class="@Styles.Input"
+                           placeholder="a (minimum)"
+                           @bind="ArrivalA" />
+                    <input type="number" step="1" min="0" class="@Styles.Input"
+                           placeholder="b (maximum)"
+                           @bind="ArrivalB" />
+                </div>
+            }
+            else
+            {
+                <input type="number" step="any" class="@Styles.Input"
+                       placeholder="Inter-Arrival Time λ"
+                       @bind="ArrivalLambda" />
+            }
+            <p class="@Styles.Hint">@ArrivalFormula()</p>
+        </div>
+
+        @* ============================================================ *@
+        @* SECTION 3: SERVICE inputs                                    *@
+        @*   Exponential : mu                                           *@
+        @*   Uniform     : a and b                                      *@
+        @*   Gamma       : k and theta  (mean = k * theta)              *@
+        @* ============================================================ *@
+        <div class="mb-7 pb-6 border-b border-sand">
+            <h3 class="font-display font-semibold text-ink mb-3">Service</h3>
+
+            <label class="@Styles.Label">Distribution</label>
+            <div class="relative mb-3">
+                <select @bind="ServiceDistribution" class="@Styles.Select">
+                    <option value="Exponential">Exponential Distribution</option>
+                    <option value="Uniform">Uniform Distribution</option>
+                    <option value="Gamma">Gamma Distribution</option>
+                </select>
+                <span class="@Styles.Arrow">&#9662;</span>
+            </div>
+
+            @if (ServiceIsUniform())
+            {
+                <div class="grid grid-cols-2 gap-4">
+                    <input type="number" step="any" min="0" class="@Styles.Input"
+                           placeholder="a (minimum)"
+                           @bind="ServiceA" />
+                    <input type="number" step="any" min="0" class="@Styles.Input"
+                           placeholder="b (maximum)"
+                           @bind="ServiceB" />
+                </div>
+            }
+            else if (ServiceDistribution == "Gamma")
+            {
+                <div class="grid grid-cols-2 gap-4">
+                    <input type="number" step="any" min="0" class="@Styles.Input"
+                           placeholder="k (shape)"
+                           @bind="ServiceK" />
+                    <input type="number" step="any" min="0" class="@Styles.Input"
+                           placeholder="θ (scale)"
+                           @bind="ServiceTheta" />
+                </div>
+            }
+            else
+            {
+                <input type="number" step="any" class="@Styles.Input"
+                       placeholder="Service Time μ"
+                       @bind="ServiceMu" />
+            }
+            <p class="@Styles.Hint">@ServiceFormula() &nbsp;(R = random number, answer rounded to whole minutes)</p>
+        </div>
+
+        @* ============================================================ *@
+        @* SECTION 4: SIMULATION inputs                                 *@
+        @* ============================================================ *@
+        <div class="mb-6">
+            <h3 class="font-display font-semibold text-ink mb-3">Simulation</h3>
+
+            @* Number of servers: whole numbers only *@
+            <label class="@Styles.Label">Number of Servers</label>
+            <input type="number" step="1" min="1" class="@Styles.Input"
+                   placeholder="Number of Servers"
+                   @bind="NumberOfServers" />
+            <p class="@Styles.Hint mb-4">
+                Customers are generated automatically: one for every CP row, until the CP reaches 1.
+            </p>
+
+            @* FIFO or Priority *@
+            <label class="@Styles.Label">Queue Discipline</label>
+            <div class="relative">
+                <select @bind="Discipline" class="@Styles.Select">
+                    <option value="FIFO">First Come First Serve (FIFO)</option>
+                    <option value="Priority">Priority Wise (1 = highest, 3 = lowest)</option>
+                </select>
+                <span class="@Styles.Arrow">&#9662;</span>
+            </div>
+        </div>
+
+        @* ============================================================ *@
+        @* SECTION 4b: Load Dawa Healthcare Pharmacy parameters         *@
+        @*   Fills in the boxes with the pharmacy's fitted values       *@
+        @*   (LoadDawaParameters in Simulator.razor.cs).                *@
+        @*   The user then clicks Simulate.                             *@
+        @* ============================================================ *@
+        <button type="button" class="@Styles.ButtonOutline mb-1" @onclick="LoadNadraParameters">
+            Load NADRA office values
+        </button>
+        <p class="@Styles.Hint mb-4 text-center">
+            Mean arrival gap 5.2 min (Poisson), service uniform 15 to 20 min, 4 counters
+        </p>
+
+        @* ============================================================ *@
+        @* SECTION 5: Simulate button                                   *@
+        @* ============================================================ *@
+        <button type="button" class="@Styles.Button" @onclick="Simulate">
+            Simulate
+        </button>
+
+        @* ============================================================ *@
+        @* SECTION 6: Error message (only shown if there is an error)  *@
+        @* ============================================================ *@
+        @if (ErrorMessage != "")
+        {
+            <div class="@Styles.ErrorBox">@ErrorMessage</div>
+        }
+    </div>
+
+    @* Everything below only appears after a successful simulation *@
+    @if (ShowResults)
+    {
+        <div class="max-w-6xl mx-auto mt-8 space-y-8">
+
+            @* ============================================================ *@
+            @* SECTION 7: TABLE 1 - CP lookup and random times              *@
+            @* ============================================================ *@
+            <RandomObservationsTable Result="Result" />
+
+            @* ============================================================ *@
+            @* SECTION 8: TABLE 2 - servicing of every customer             *@
+            @* ============================================================ *@
+            <SimulationTable Result="Result" />
+
+            @* ============================================================ *@
+            @* SECTION 9: GANTT CHARTS - one for every server               *@
+            @* ============================================================ *@
+            <GanttCharts Result="Result" />
+
+            @* ============================================================ *@
+            @* SECTION 10: Q(t) and B(t) GRAPHS                             *@
+            @*   Q(t) = number of customers in the QUEUE at time t          *@
+            @*   B(t) = one graph per server: 1 = busy, 0 = idle            *@
+            @* ============================================================ *@
+            <div class="bg-paper border border-sand rounded-xl p-5 sm:p-6">
+                <h2 class="font-display font-semibold text-xl text-ink mb-4">Queue Length Q(t) &amp; Server Utilization B(t)</h2>
+
+                @* Q(t) first (Number 0) *@
+                <TimeGraphChart Result="Result" Graph="Result.QueueGraph" Number="0" />
+
+                @* Then B(t) of server 1, 2 ...  (s starts at 0, so the server number is s + 1) *@
+                @for (int s = 0; s < Result.ServerGraphs.Count; s++)
+                {
+                    <TimeGraphChart Result="Result" Graph="Result.ServerGraphs[s]" Number="s + 1" />
+                }
+            </div>
+
+            @* ============================================================ *@
+            @* SECTION 11: PERFORMANCE MEASURES                             *@
+            @* ============================================================ *@
+            <PerformanceMeasures Result="Result" />
+        </div>
+    }
+
+</div>

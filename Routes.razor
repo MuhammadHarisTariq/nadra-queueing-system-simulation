@@ -1,0 +1,23 @@
+@*
+    =====================================================================
+    Routes.razor
+    ---------------------------------------------------------------------
+    Looks at the address inside the app window and decides which page to show.
+    (MainForm.cs puts this component inside <div id="app"> of wwwroot/index.html.)
+    Index.razor says '@page "/"', so the main address shows Index.razor
+    (the Calculator). Simulator.razor says '@page "/simulator"'.
+    If the address matches nothing, the "NotFound" message is shown instead.
+    =====================================================================
+*@
+
+<Router AppAssembly="@typeof(Program).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="@typeof(MainLayout)">
+            <p role="alert">Sorry, there's nothing at this address.</p>
+        </LayoutView>
+    </NotFound>
+</Router>
